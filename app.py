@@ -58,6 +58,6 @@ total = amount*rate
 
 if st.button("조회하기"):
     st.write("기준 날짜:", str(date))
-    st.metric("환율", f"1 {base_currency} = {rate} {currency}")
-    st.metric("선택한 기준 통화 금액", f"{amount} {base_currency}")
-    st.metric("환산 금액", f"{total} {currency}")
+    st.metric("환율", f"1 {base_currency} = {rate:,} {currency}")
+    st.metric("선택한 기준 통화 금액", f"{amount:,} {base_currency}")
+    st.metric("환산 금액", f"{total:,} {currency}")
