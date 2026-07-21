@@ -7,7 +7,9 @@ from openai import OpenAI
 from langchain.tools import tool
 from langchain.chat_models import init_chat_model
 from langchain.agents import create_agent
-import requests
+# import requests
+
+from tools import get_rates
 
 st.set_page_config(
     page_title="LLM 대화형 검색",
@@ -46,24 +48,24 @@ except:
 
 
 # 모델 설정
-
 st.header("모델 설정")
 gpt_model = st.selectbox("사용할 GPT 모델", AVAILABLE_MODELS)
 
 model = init_chat_model(gpt_model)
 
 
+# # 툴 함수
+# @tool
+# def get_rates(base: str, quote: str) -> str:
+#     """두 통화 명칭 base, quote 사이의 환율 출력"""
+
+#     url = "https://api.frankfurter.dev/v2/rate/" + base + "/" + quote + "/"
+#     response = requests.get(url)
+
+#     return f"{base}와 {quote}사이의 환율은 {response.text}입니다."
+
+
 # 챗봇
-@tool
-def get_rates(base: str, quote: str) -> str:
-    """두 통화 명칭 base, quote 사이의 환율 출력"""
-
-    url = "https://api.frankfurter.dev/v2/rate/" + base + "/" + quote + "/"
-    response = requests.get(url)
-
-    return f"{base}와 {quote}사이의 환율은 {response.text}입니다."
-
-
 st.session_state.setdefault("messages", [])
 if st.session_state.messages and isinstance(st.session_state.messages[0], str):
     st.session_state.messages = [
@@ -90,6 +92,7 @@ for message in st.session_state.messages:
 # 메세지 입력/출력부
 prompt = st.chat_input("어떤 환율이 궁금하세요?")
 
+# 대화 입출력부
 if prompt:
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M")
     st.session_state.messages.append(
