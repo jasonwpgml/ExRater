@@ -1,3 +1,4 @@
+import asyncio
 import os
 from datetime import datetime
 
@@ -6,7 +7,9 @@ from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 
-from tools import get_rates
+from middlewares import prompt_injection_guardrail, financial_request_guardrail
+from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain_mcp_adapters.sessions import Connection
 
 st.set_page_config(
     page_title="LLM 대화형 검색",
@@ -32,17 +35,48 @@ load_dotenv()
 if not os.getenv("OPENAI_API_KEY"):
     st.error(
         "OPENAI_API_KEY가 설정되지 않았습니다.\n\n"
-        "프로젝트 폴더에 `.env` 파일을 만들고 키를 입력해 주세요. "
+        "프로젝트 폴더에 `.env` 파일을 만들고 아래를 입력해 주세요: "
     )
     st.stop()
+
+if not os.getenv("PUBLIC_DATA_API_KEY"):
+    st.error("PUBLIC_DATA_API_KEY가 설정되지 않았습니다. `.env`에 추가해 주세요.")
+    st.stop()
+public_data_api_key = os.environ["PUBLIC_DATA_API_KEY"]
 
 # 모델 설정
 st.header("모델 설정")
 gpt_model = st.selectbox("사용할 GPT 모델", AVAILABLE_MODELS)
 model = init_chat_model(gpt_model)
 
+
+async def create_mcp_agent():
+    """Load the exchange-rate MCP tools before creating the LangChain agent."""
+    connections: dict[str, Connection] = {
+        "exrateinfo": {
+            "command": r"C:\Users\Admin\Desktop\MCPServer\.venv\Scripts\python.exe",
+            # AIDEV-NOTE: This local MCP server provides the exchange-rate source.
+            "args": [r"C:\Users\Admin\Desktop\MCPServer\server.py"],
+            "transport": "stdio",
+        },
+        "korea-realestate": {
+            "command": "uvx",
+            "args": ["korea-realestate-mcp"],
+            "transport": "stdio",
+            "env": {"PUBLIC_DATA_API_KEY": public_data_api_key},
+        },
+    }
+    client = MultiServerMCPClient(connections)
+    mcp_tools = await client.get_tools()
+    return create_agent(
+        model=model,
+        tools=mcp_tools,
+        middleware=[prompt_injection_guardrail, financial_request_guardrail],
+    )
+
+
 if st.session_state.get("agent_model") != gpt_model:
-    st.session_state.agent = create_agent(model, tools=[get_rates])
+    st.session_state.agent = asyncio.run(create_mcp_agent())
     st.session_state.agent_model = gpt_model
 agent = st.session_state.agent
 
@@ -73,16 +107,18 @@ if prompt:
     with st.chat_message("assistant"):
         with st.spinner("답변을 생성하는 중입니다..."):
             try:
-                response = agent.invoke(
-                    {
-                        "messages": [
-                            {
-                                "role": message["role"],
-                                "content": message["content"],
-                            }
-                            for message in st.session_state.messages
-                        ]
-                    }
+                response = asyncio.run(
+                    agent.ainvoke(
+                        {
+                            "messages": [
+                                {
+                                    "role": message["role"],
+                                    "content": message["content"],
+                                }
+                                for message in st.session_state.messages
+                            ]
+                        }
+                    )
                 )
                 answer = response["messages"][-1].content
 
