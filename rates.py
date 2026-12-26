@@ -39,6 +39,6 @@ def fetch_rate(base: str, quote: str) -> dict:
 
 def convert_amount(amount: float, rate: float) -> float:
     total = amount * rate
-    if amount < 0 or not math.isfinite(total):
+    if amount < 0 or not math.isfinite(total) or (amount > 0 and rate > 0 and total == 0):
         raise ValueError("Invalid conversion amount")
     return total
