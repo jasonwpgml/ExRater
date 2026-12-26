@@ -7,6 +7,11 @@ from datetime import date
 import requests
 
 
+def _validate_rate(rate):
+    if type(rate) not in (int, float) or not 0 < rate <= sys.float_info.max:
+        raise ValueError("Invalid exchange rate")
+
+
 def parse_rate(raw: bytes, base: str, quote: str) -> dict:
     data = json.loads(raw.decode("utf-8-sig"))
     if not isinstance(data, dict):
@@ -17,9 +22,7 @@ def parse_rate(raw: bytes, base: str, quote: str) -> dict:
     day = data.get("date")
     if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
         raise ValueError("Invalid rate date")
-    rate = data.get("rate")
-    if type(rate) not in (int, float) or not 0 < rate <= sys.float_info.max:
-        raise ValueError("Invalid exchange rate")
+    _validate_rate(data.get("rate"))
     return data
 
 
@@ -38,7 +41,8 @@ def fetch_rate(base: str, quote: str) -> dict:
 
 
 def convert_amount(amount: float, rate: float) -> float:
+    _validate_rate(rate)
     total = amount * rate
-    if amount < 0 or not math.isfinite(total) or (amount > 0 and rate > 0 and total == 0):
+    if amount < 0 or not math.isfinite(total) or (amount > 0 and total == 0):
         raise ValueError("Invalid conversion amount")
     return total

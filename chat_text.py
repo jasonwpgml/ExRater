@@ -1,7 +1,8 @@
 import unicodedata
 
 
-_INVISIBLE_SPACES = str.maketrans("", "", "\ufeff\u200b")
+def _without_format_controls(text: str) -> str:
+    return "".join(char for char in text if unicodedata.category(char) != "Cf")
 
 
 def message_text(content) -> str:
@@ -22,7 +23,7 @@ def matches_request(messages, keywords) -> bool:
     if not messages or getattr(messages[-1], "type", None) != "human":
         return False
     text = message_text(getattr(messages[-1], "content", None))
-    text = unicodedata.normalize("NFC", text.translate(_INVISIBLE_SPACES))
+    text = unicodedata.normalize("NFC", _without_format_controls(text))
     text = " ".join(text.casefold().split())
     return any(keyword.casefold() in text for keyword in keywords)
 
@@ -34,6 +35,6 @@ def assistant_answer(response) -> str:
     if getattr(messages[-1], "type", None) != "ai":
         raise ValueError("답변 메시지가 없습니다.")
     answer = message_text(getattr(messages[-1], "content", None))
-    if not answer.translate(_INVISIBLE_SPACES).strip():
+    if not _without_format_controls(answer).strip():
         raise ValueError("답변 내용이 비어 있습니다.")
     return answer
