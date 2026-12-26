@@ -1,0 +1,44 @@
+import json
+import math
+import re
+import sys
+from datetime import date
+
+import requests
+
+
+def parse_rate(raw: bytes, base: str, quote: str) -> dict:
+    data = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError("Invalid rate response")
+    if data.get("base", base) != base or data.get("quote", quote) != quote:
+        raise ValueError("Unexpected currency pair")
+
+    day = data.get("date")
+    if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+        raise ValueError("Invalid rate date")
+    rate = data.get("rate")
+    if type(rate) not in (int, float) or not 0 < rate <= sys.float_info.max:
+        raise ValueError("Invalid exchange rate")
+    return data
+
+
+def fetch_rate(base: str, quote: str) -> dict:
+    codes = []
+    for code in (base, quote):
+        if not isinstance(code, str) or not re.fullmatch("[a-zA-Z]{3}", code.strip()):
+            raise ValueError("Invalid currency code")
+        codes.append(code.strip().upper())
+    base, quote = codes
+    response = requests.get(
+        f"https://api.frankfurter.dev/v2/rate/{base}/{quote}", timeout=10
+    )
+    response.raise_for_status()
+    return parse_rate(response.content, base, quote)
+
+
+def convert_amount(amount: float, rate: float) -> float:
+    total = amount * rate
+    if amount < 0 or not math.isfinite(total):
+        raise ValueError("Invalid conversion amount")
+    return total

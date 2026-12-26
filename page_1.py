@@ -1,4 +1,7 @@
+import requests
 import streamlit as st
+
+from rates import convert_amount, fetch_rate
 
 st.set_page_config(
     page_title="ExRater",
@@ -32,27 +35,16 @@ amount = st.number_input("선택한 기준 통화 금액", min_value=0.0, value=
 st.write("입력 금액:", amount)
 
 
-### 환율 정보 가져오기
-
-import requests
-
-# url 링크 설정
-
-URL = "https://api.frankfurter.dev/v2/rate"
-url_temp = URL + "/" + base_currency + "/" + currency
-response = requests.get(url_temp)
-
-# 딕셔너리 빼오기
-data = response.json()
-date = data["date"]
-rate = data["rate"]
-
-### 버튼 누르면 출력하기
-
-total = amount * rate
-
 if st.button("조회하기"):
-    st.write("기준 날짜:", str(date))
+    try:
+        data = fetch_rate(base_currency, currency)
+        rate = data["rate"]
+        total = convert_amount(amount, rate)
+    except (requests.RequestException, ValueError):
+        st.error("금액을 확인하고 잠시 후 다시 조회해 주세요.")
+        st.stop()
+
+    st.write("기준 날짜:", data["date"])
     st.metric("환율", f"1 {base_currency} = {rate:,} {currency}")
     st.metric("선택한 기준 통화 금액", f"{amount:,} {base_currency}")
     st.metric("환산 금액", f"{total:,} {currency}")

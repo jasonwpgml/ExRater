@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 
+from chat_text import assistant_answer
 from middlewares import prompt_injection_guardrail, financial_request_guardrail
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.sessions import Connection
@@ -120,7 +121,7 @@ if prompt:
                         }
                     )
                 )
-                answer = response["messages"][-1].content
+                answer = assistant_answer(response)
 
             except Exception as error:
                 st.error(f"API 호출에 실패했습니다: {error}")
