@@ -1,5 +1,4 @@
 import json
-import math
 import re
 import sys
 from datetime import date
@@ -42,7 +41,9 @@ def fetch_rate(base: str, quote: str) -> dict:
 
 def convert_amount(amount: float, rate: float) -> float:
     _validate_rate(rate)
+    if not 0 <= amount <= sys.float_info.max:
+        raise ValueError("Invalid conversion amount")
     total = amount * rate
-    if amount < 0 or not math.isfinite(total) or (amount > 0 and total == 0):
+    if total > sys.float_info.max or (amount > 0 and total == 0):
         raise ValueError("Invalid conversion amount")
     return total

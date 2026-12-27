@@ -2,7 +2,13 @@ import unicodedata
 
 
 def _without_format_controls(text: str) -> str:
-    return "".join(char for char in text if unicodedata.category(char) != "Cf")
+    # Variation selectors are nonspacing marks, not Unicode format controls.
+    return "".join(
+        char for char in text
+        if unicodedata.category(char) != "Cf"
+        and not "\ufe00" <= char <= "\ufe0f"
+        and not "\U000e0100" <= char <= "\U000e01ef"
+    )
 
 
 def message_text(content) -> str:
