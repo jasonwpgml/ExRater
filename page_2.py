@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 
-from chat_text import assistant_answer
+from chat_text import assistant_answer, has_visible_text
 from middlewares import prompt_injection_guardrail, financial_request_guardrail
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.sessions import Connection
@@ -48,10 +48,9 @@ public_data_api_key = os.environ["PUBLIC_DATA_API_KEY"]
 # 모델 설정
 st.header("모델 설정")
 gpt_model = st.selectbox("사용할 GPT 모델", AVAILABLE_MODELS)
-model = init_chat_model(gpt_model)
 
 
-async def create_mcp_agent():
+async def create_mcp_agent(model):
     """Load the exchange-rate MCP tools before creating the LangChain agent."""
     connections: dict[str, Connection] = {
         "exrateinfo": {
@@ -77,7 +76,12 @@ async def create_mcp_agent():
 
 
 if st.session_state.get("agent_model") != gpt_model:
-    st.session_state.agent = asyncio.run(create_mcp_agent())
+    try:
+        model = init_chat_model(gpt_model)
+        st.session_state.agent = asyncio.run(create_mcp_agent(model))
+    except Exception:
+        st.error("챗봇을 시작할 수 없습니다. 모델과 MCP 서버 설정을 확인해 주세요.")
+        st.stop()
     st.session_state.agent_model = gpt_model
 agent = st.session_state.agent
 
@@ -95,7 +99,7 @@ for message in st.session_state.messages:
 
 prompt = st.chat_input("어떤 환율이 궁금하세요?")
 
-if prompt:
+if prompt and has_visible_text(prompt):
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M")
     st.session_state.messages.append(
         {"role": "user", "content": prompt, "time": current_time}
@@ -123,8 +127,8 @@ if prompt:
                 )
                 answer = assistant_answer(response)
 
-            except Exception as error:
-                st.error(f"API 호출에 실패했습니다: {error}")
+            except Exception:
+                st.error("답변을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.")
                 st.stop()
 
         st.markdown(answer)

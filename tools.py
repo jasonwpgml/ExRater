@@ -13,6 +13,8 @@ def get_rates(base: str, quote: str) -> str:
     """
 
     try:
-        return json.dumps(fetch_rate(base, quote), ensure_ascii=False)
-    except (requests.RequestException, ValueError):
+        result = json.dumps(fetch_rate(base, quote), ensure_ascii=False, allow_nan=False)
+        result.encode("utf-8")  # Reject unpaired surrogates before transport.
+        return result
+    except (requests.RequestException, ValueError, RecursionError):
         return "환율 정보를 조회할 수 없습니다."

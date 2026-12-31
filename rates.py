@@ -12,7 +12,10 @@ def _validate_rate(rate):
 
 
 def parse_rate(raw: bytes, base: str, quote: str) -> dict:
-    data = json.loads(raw.decode("utf-8-sig"))
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except RecursionError as error:
+        raise ValueError("Rate response nested too deeply") from error
     if not isinstance(data, dict):
         raise ValueError("Invalid rate response")
     if data.get("base", base) != base or data.get("quote", quote) != quote:
@@ -41,7 +44,7 @@ def fetch_rate(base: str, quote: str) -> dict:
 
 def convert_amount(amount: float, rate: float) -> float:
     _validate_rate(rate)
-    if not 0 <= amount <= sys.float_info.max:
+    if type(amount) not in (int, float) or not 0 <= amount <= sys.float_info.max:
         raise ValueError("Invalid conversion amount")
     total = amount * rate
     if total > sys.float_info.max or (amount > 0 and total == 0):

@@ -6,9 +6,15 @@ def _without_format_controls(text: str) -> str:
     return "".join(
         char for char in text
         if unicodedata.category(char) != "Cf"
+        and char not in "\u034f\u180f"
+        and not "\u180b" <= char <= "\u180d"
         and not "\ufe00" <= char <= "\ufe0f"
         and not "\U000e0100" <= char <= "\U000e01ef"
     )
+
+
+def has_visible_text(text: str) -> bool:
+    return bool(_without_format_controls(text).strip())
 
 
 def message_text(content) -> str:
@@ -41,6 +47,6 @@ def assistant_answer(response) -> str:
     if getattr(messages[-1], "type", None) != "ai":
         raise ValueError("답변 메시지가 없습니다.")
     answer = message_text(getattr(messages[-1], "content", None))
-    if not _without_format_controls(answer).strip():
+    if not has_visible_text(answer):
         raise ValueError("답변 내용이 비어 있습니다.")
     return answer
