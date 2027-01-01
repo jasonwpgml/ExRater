@@ -1,16 +1,26 @@
 import unicodedata
 
 
-def _without_format_controls(text: str) -> str:
-    # Variation selectors are nonspacing marks, not Unicode format controls.
-    return "".join(
-        char for char in text
-        if unicodedata.category(char) != "Cf"
-        and char not in "\u034f\u180f"
-        and not "\u180b" <= char <= "\u180d"
-        and not "\ufe00" <= char <= "\ufe0f"
-        and not "\U000e0100" <= char <= "\U000e01ef"
+def _is_invisible(char: str) -> bool:
+    category = unicodedata.category(char)
+    return (
+        category == "Cf"
+        # C0/C1 controls draw nothing; tab and newlines stay as whitespace.
+        or (category == "Cc" and not char.isspace())
+        # Variation selectors are nonspacing marks, not Unicode format controls.
+        or char in "\u034f\u180f"
+        or "\u180b" <= char <= "\u180d"
+        or "\ufe00" <= char <= "\ufe0f"
+        # Remaining default-ignorable code points: Khmer inherent vowels and
+        # the reserved ones, which have no format-control category yet.
+        or char in "\u17b4\u17b5\u2065"
+        or "\ufff0" <= char <= "\ufff8"
+        or "\U000e0000" <= char <= "\U000e0fff"
     )
+
+
+def _without_format_controls(text: str) -> str:
+    return "".join(char for char in text if not _is_invisible(char))
 
 
 # Letters and symbols that render as empty space (Hangul fillers, blank Braille).
