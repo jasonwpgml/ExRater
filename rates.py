@@ -2,6 +2,7 @@ import json
 import re
 import sys
 from datetime import date
+from decimal import Decimal, localcontext
 
 import requests
 
@@ -50,7 +51,20 @@ def validate_amount(amount: float) -> None:
 def convert_amount(amount: float, rate: float) -> float:
     _validate_rate(rate)
     validate_amount(amount)
-    total = amount * rate
+    # Multiply the decimal values people see: binary floats turn 3 * 0.1
+    # into 0.30000000000000004.
+    with localcontext() as context:
+        context.prec = 700  # exact for any two accepted operands
+        total = float(Decimal(repr(amount)) * Decimal(repr(rate)))
     if total > sys.float_info.max or (amount > 0 and total == 0):
         raise ValueError("Invalid conversion amount")
     return total
+
+
+def format_number(value) -> str:
+    """Thousands separators that never fall back to exponent notation."""
+    if type(value) not in (int, float) or not abs(value) <= sys.float_info.max:
+        raise ValueError("Invalid number")
+    if value == 0:
+        value = abs(value)  # a typed "-0" must not display as -0.0
+    return format(Decimal(repr(value)), ",f")

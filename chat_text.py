@@ -13,8 +13,12 @@ def _without_format_controls(text: str) -> str:
     )
 
 
+# Letters and symbols that render as empty space (Hangul fillers, blank Braille).
+_BLANK_GLYPHS = dict.fromkeys(map(ord, "\u115f\u1160\u3164\uffa0\u2800"), " ")
+
+
 def has_visible_text(text: str) -> bool:
-    return bool(_without_format_controls(text).strip())
+    return bool(_without_format_controls(text).translate(_BLANK_GLYPHS).strip())
 
 
 def message_text(content, *, include_input=False) -> str:
@@ -38,8 +42,9 @@ def matches_request(messages, keywords) -> bool:
     if not messages or getattr(messages[-1], "type", None) != "human":
         return False
     text = message_text(getattr(messages[-1], "content", None), include_input=True)
-    text = unicodedata.normalize("NFC", _without_format_controls(text))
-    text = " ".join(text.casefold().split())
+    # NFKC also folds fullwidth and other compatibility spellings of a keyword.
+    text = unicodedata.normalize("NFKC", _without_format_controls(text))
+    text = " ".join(text.translate(_BLANK_GLYPHS).casefold().split())
     return any(keyword.casefold() in text for keyword in keywords)
 
 

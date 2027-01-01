@@ -1,7 +1,11 @@
+import logging
+
 import requests
 import streamlit as st
 
-from rates import convert_amount, fetch_rate, validate_amount
+from rates import convert_amount, fetch_rate, format_number, validate_amount
+
+logger = logging.getLogger("exrater.lookup")
 
 st.set_page_config(
     page_title="ExRater",
@@ -42,10 +46,12 @@ if st.button("조회하기"):
         rate = data["rate"]
         total = convert_amount(amount, rate)
     except (requests.RequestException, ValueError):
+        # The page shows a generic message; keep the cause in the server log.
+        logger.exception("환율 조회에 실패했습니다.")
         st.error("금액을 확인하고 잠시 후 다시 조회해 주세요.")
         st.stop()
 
     st.write("기준 날짜:", data["date"])
-    st.metric("환율", f"1 {base_currency} = {rate:,} {currency}")
-    st.metric("선택한 기준 통화 금액", f"{amount:,} {base_currency}")
-    st.metric("환산 금액", f"{total:,} {currency}")
+    st.metric("환율", f"1 {base_currency} = {format_number(rate)} {currency}")
+    st.metric("선택한 기준 통화 금액", f"{format_number(amount)} {base_currency}")
+    st.metric("환산 금액", f"{format_number(total)} {currency}")
