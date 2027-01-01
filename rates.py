@@ -42,10 +42,14 @@ def fetch_rate(base: str, quote: str) -> dict:
     return parse_rate(response.content, base, quote)
 
 
-def convert_amount(amount: float, rate: float) -> float:
-    _validate_rate(rate)
+def validate_amount(amount: float) -> None:
     if type(amount) not in (int, float) or not 0 <= amount <= sys.float_info.max:
         raise ValueError("Invalid conversion amount")
+
+
+def convert_amount(amount: float, rate: float) -> float:
+    _validate_rate(rate)
+    validate_amount(amount)
     total = amount * rate
     if total > sys.float_info.max or (amount > 0 and total == 0):
         raise ValueError("Invalid conversion amount")

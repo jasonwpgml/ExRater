@@ -30,17 +30,21 @@ AVAILABLE_MODELS = [
     "gpt-4.1",
 ]
 
-load_dotenv()
+try:
+    load_dotenv(encoding="utf-8-sig")
+except (OSError, UnicodeDecodeError):
+    st.error("설정 파일을 읽을 수 없습니다. 파일 권한과 UTF-8 인코딩을 확인해 주세요.")
+    st.stop()
 
 # --- API 키 확인 ---
-if not os.getenv("OPENAI_API_KEY"):
+if not os.getenv("OPENAI_API_KEY", "").strip():
     st.error(
         "OPENAI_API_KEY가 설정되지 않았습니다.\n\n"
         "프로젝트 폴더에 `.env` 파일을 만들고 아래를 입력해 주세요: "
     )
     st.stop()
 
-if not os.getenv("PUBLIC_DATA_API_KEY"):
+if not os.getenv("PUBLIC_DATA_API_KEY", "").strip():
     st.error("PUBLIC_DATA_API_KEY가 설정되지 않았습니다. `.env`에 추가해 주세요.")
     st.stop()
 public_data_api_key = os.environ["PUBLIC_DATA_API_KEY"]

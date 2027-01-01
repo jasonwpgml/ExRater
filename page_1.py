@@ -1,7 +1,7 @@
 import requests
 import streamlit as st
 
-from rates import convert_amount, fetch_rate
+from rates import convert_amount, fetch_rate, validate_amount
 
 st.set_page_config(
     page_title="ExRater",
@@ -37,6 +37,7 @@ st.write("입력 금액:", amount)
 
 if st.button("조회하기"):
     try:
+        validate_amount(amount)
         data = fetch_rate(base_currency, currency)
         rate = data["rate"]
         total = convert_amount(amount, rate)

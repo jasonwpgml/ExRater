@@ -17,7 +17,7 @@ def has_visible_text(text: str) -> bool:
     return bool(_without_format_controls(text).strip())
 
 
-def message_text(content) -> str:
+def message_text(content, *, include_input=False) -> str:
     if isinstance(content, str):
         return content
     parts = []
@@ -25,7 +25,10 @@ def message_text(content) -> str:
         for block in content:
             if isinstance(block, str):
                 parts.append(block)
-            elif isinstance(block, dict) and block.get("type") in ("text", "output_text"):
+            elif isinstance(block, dict) and (
+                block.get("type") in ("text", "output_text")
+                or (include_input and block.get("type") == "input_text")
+            ):
                 if isinstance(block.get("text"), str):
                     parts.append(block["text"])
     return "".join(parts)
@@ -34,7 +37,7 @@ def message_text(content) -> str:
 def matches_request(messages, keywords) -> bool:
     if not messages or getattr(messages[-1], "type", None) != "human":
         return False
-    text = message_text(getattr(messages[-1], "content", None))
+    text = message_text(getattr(messages[-1], "content", None), include_input=True)
     text = unicodedata.normalize("NFC", _without_format_controls(text))
     text = " ".join(text.casefold().split())
     return any(keyword.casefold() in text for keyword in keywords)
@@ -49,4 +52,5 @@ def assistant_answer(response) -> str:
     answer = message_text(getattr(messages[-1], "content", None))
     if not has_visible_text(answer):
         raise ValueError("답변 내용이 비어 있습니다.")
+    answer.encode("utf-8")  # Streamlit cannot render unpaired surrogates.
     return answer

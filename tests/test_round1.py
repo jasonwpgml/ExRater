@@ -125,3 +125,68 @@ def test_model_startup_failure_stops_before_mcp(chat_page):
     assert "private-model-details" not in str(st.error.call_args)
     client.get_tools.assert_not_awaited()
     assert "agent_model" not in st.session_state
+
+
+def test_chat_loads_first_key_after_utf8_bom(chat_page, monkeypatch):
+    st, client, _ = chat_page
+    monkeypatch.delenv("OPENAI_API_KEY")
+
+    def load_synthetic_config(encoding="utf-8"):
+        line = b"\xef\xbb\xbfOPENAI_API_KEY=synthetic\r\n".decode(encoding)
+        name, value = line.rstrip().split("=")
+        monkeypatch.setenv(name, value)
+
+    sys.modules["dotenv"].load_dotenv.side_effect = load_synthetic_config
+    runpy.run_module("page_2")
+    st.error.assert_not_called()
+    client.get_tools.assert_awaited_once()
+
+
+@pytest.mark.parametrize("error", [
+    UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid"),
+    PermissionError("private-path"),
+])
+def test_config_read_failure_stops_before_startup(chat_page, error):
+    st, client, _ = chat_page
+    sys.modules["dotenv"].load_dotenv.side_effect = error
+    with pytest.raises(PageStopped):
+        runpy.run_module("page_2")
+    st.error.assert_called_once()
+    assert "private-path" not in str(st.error.call_args)
+    client.get_tools.assert_not_awaited()
+
+
+@pytest.mark.parametrize("name", ["OPENAI_API_KEY", "PUBLIC_DATA_API_KEY"])
+def test_blank_key_stops_before_startup(chat_page, monkeypatch, name):
+    st, client, _ = chat_page
+    monkeypatch.setenv(name, " \t ")
+    with pytest.raises(PageStopped):
+        runpy.run_module("page_2")
+    st.error.assert_called_once()
+    client.get_tools.assert_not_awaited()
+
+
+def test_invalid_unicode_reply_never_reaches_streamlit(chat_page):
+    st, _, agent = chat_page
+    st.chat_input.return_value = "USD"
+    reply = SimpleNamespace(type="ai", content="USD \ud800")
+    agent.ainvoke.return_value = {"messages": [reply]}
+    with pytest.raises(PageStopped):
+        runpy.run_module("page_2")
+    st.markdown.assert_called_once_with("USD")
+    st.error.assert_called_once()
+
+
+@pytest.mark.parametrize("amount", [None, float("nan"), -1.0])
+def test_invalid_amount_stops_before_lookup(monkeypatch, amount):
+    st = Mock(stop=Mock(side_effect=PageStopped))
+    st.selectbox.side_effect = ["USD", "KRW"]
+    st.number_input.return_value = amount
+    st.button.return_value = True
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    get = Mock(side_effect=requests.Timeout())
+    monkeypatch.setattr(requests, "get", get)
+    with pytest.raises(PageStopped):
+        runpy.run_module("page_1")
+    st.error.assert_called_once()
+    get.assert_not_called()

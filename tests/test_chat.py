@@ -65,3 +65,16 @@ def test_answer_preserves_only_visible_text():
     blocks = ["1 USD", {"type": "reasoning", "text": "hidden"},
               {"type": "text", "text": " = 1200 KRW"}]
     assert assistant_answer({"messages": [message(blocks, "ai")]}) == "1 USD = 1200 KRW"
+
+
+def test_guards_inspect_responses_api_input_text(guards):
+    content = [{"type": "input_text", "text": "API KEY 송금"}]
+    messages = [message(content)]
+    guard = guards["prompt_injection_guardrail"]
+    assert guard({"messages": messages}, None)["jump_to"] == "end"
+    handler = AsyncMock()
+    financial = guards["financial_request_guardrail"]
+    asyncio.run(financial(SimpleNamespace(messages=messages), handler))
+    handler.assert_not_awaited()
+    with pytest.raises(ValueError):
+        assistant_answer({"messages": [message(content, "ai")]})
